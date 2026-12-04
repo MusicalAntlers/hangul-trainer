@@ -12,7 +12,12 @@ export const EXTRA_PRACTICE = 8   // nothing due and nothing new -> drill this m
 
 // TODO: Fisher–Yates shuffle that returns a new array
 export function shuffle(arr) {
-  return [...arr]
+  const a = [...arr]                          //copied, didn't chenge the original
+  for (let i = a.length - 1; i > 0; i--) {     // walk backward from the end
+    const j = Math.floor(Math.random() * (i + 1))   // pick a random spot from 0 to i
+      ;[a[i], a[j]] = [a[j], a[i]]              // swap those two
+  }
+  return a
 }
 
 // TODO: counts for the Home screen button, e.g. "3 to review · 4 new"
@@ -27,7 +32,16 @@ export function sessionStats(progress, now = Date.now()) {
 //      with the reviews so they come back a few questions later
 //   3. If 1 and 2 are both empty, drill the weakest seen cards so "Start" always works
 export function buildSession(progress, now = Date.now()) {
-  return []
+  const fresh = CARDS.filter(c => !progress.cards[c.id]).slice(0, MAX_NEW)
+  const intros = fresh.map(c => ({ cardId: c.id, kind: 'intro' }))
+
+  const practice = []
+  for (const c of fresh) {
+    practice.push({ cardId: c.id, kind: 'listen' })
+    practice.push({ cardId: c.id, kind: 'read' })
+  }
+
+  return [...intros, ...practice]
 }
 
 // TODO: 4 answer choices = the right card + 3 of the same type.

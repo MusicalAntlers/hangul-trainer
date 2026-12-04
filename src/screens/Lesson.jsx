@@ -26,14 +26,38 @@
 // useEffect for the timer interval and auto-playing audio,
 // useMemo so choices don't reshuffle on every re-render.
 
+import { useState } from 'react'
+import { CARD_BY_ID } from '../data/hangul.js'
+import { introduce } from '../lib/srs.js'
+import { speak } from '../lib/speech.js'
+
 export default function Lesson({ items, minutes, cards, onUpdateCard, onFinish }) {
-  const empty = { correct: 0, wrong: 0, learned: 0, missed: [] }
+  const [pos, setPos] = useState(0)                          // state first
+  const [learned, setLearned] = useState(0)
+
+  const item = items[pos]                                    // needs pos
+  const card = CARD_BY_ID[item.cardId]                       // needs item
+
+  const gotIt = () => {                                      // needs card
+    onUpdateCard(card.id, introduce(Date.now()))
+    const newLearned = learned + 1
+    setLearned(newLearned)
+
+    if (pos + 1 === items.length) {
+      onFinish({ correct: 0, wrong: 0, learned: newLearned, missed: [] })
+    } else {
+      setPos(pos + 1)
+    }
+  }
 
   return (
     <main className="screen">
-      <p>Lesson goes here. {items.length} items queued, {minutes} min.</p>
-      <p>(buildSession() returns [] until you implement it in src/lib/session.js.)</p>
-      <button onClick={() => onFinish(empty)}>Finish</button>
+      <p>New {card.type}</p>
+      <div style={{ fontSize: '5rem' }}>{card.char}</div>
+      <p>{card.roman}</p>
+      <p>{card.hint}</p>
+      <button onClick={() => speak(card.say)}>🔊</button>
+      <button onClick={gotIt}>Got it</button>
     </main>
   )
 }

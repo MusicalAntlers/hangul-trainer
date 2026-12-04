@@ -24,7 +24,19 @@ export function introduce(now) {
 
 // TODO: return a NEW state object (don't mutate `state`) after an answer.
 export function review(state, wasCorrect, now) {
-  return state
+  const s = { ...state }
+  if (wasCorrect) {
+    s.correct += 1
+    if (isDue(s, now)) {
+      s.box = Math.min(s.box + 1, MAX_BOX)
+      s.due = now + INTERVAL_DAYS[s.box] * DAY
+    }
+  } else {
+    s.wrong += 1
+    s.box = 0
+    s.due = now
+  }
+  return s
 }
 
 // TODO
