@@ -26,38 +26,119 @@
 // useEffect for the timer interval and auto-playing audio,
 // useMemo so choices don't reshuffle on every re-render.
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { CARD_BY_ID } from '../data/hangul.js'
-import { introduce } from '../lib/srs.js'
+import { introduce, review } from '../lib/srs.js'
 import { speak } from '../lib/speech.js'
+import { buildChoices } from '../lib/session.js'
+
 
 export default function Lesson({ items, minutes, cards, onUpdateCard, onFinish }) {
   const [pos, setPos] = useState(0)                          // state first
-  const [learned, setLearned] = useState(0)
+  const [results, setResults] = useState({ correct: 0, wrong: 0, learned: 0, missed: [] })
+  const [picked, setPicked] = useState(null)    // the ID you tapped, or null if you haven't yet
 
   const item = items[pos]                                    // needs pos
   const card = CARD_BY_ID[item.cardId]                       // needs item
 
-  const gotIt = () => {                                      // needs card
-    onUpdateCard(card.id, introduce(Date.now()))
-    const newLearned = learned + 1
-    setLearned(newLearned)
+  const choices = useMemo(
+    () => (item.kind === 'intro' ? [] : buildChoices(item, cards)),
+    [item]      // only rebuild when the item changes
+  )
 
+  const next = (r) => {
     if (pos + 1 === items.length) {
-      onFinish({ correct: 0, wrong: 0, learned: newLearned, missed: [] })
+      onFinish(r)
     } else {
+      setPicked(null)       // clear the old pick for the next question
       setPos(pos + 1)
     }
   }
 
+  const gotIt = () => {                                      // needs card
+    onUpdateCard(card.id, introduce(Date.now()))
+    const r = { ...results, learned: results.learned + 1 }
+    setResults(r)
+    next(r)
+  }
+
+  const choose = (choiceId) => {
+    if (picked) return                  // already answered: ignore extra taps
+    setPicked(choiceId)
+
+    const correct = card.id === choiceId                    // was it the right card?
+    speak(card.say)
+
+    onUpdateCard(card.id, review(cards[card.id], correct, Date.now()))
+
+    const r = correct
+      ? { ...results, correct: results.correct + 1 }
+      : { ...results, wrong: results.wrong + 1, missed: [...results.missed, card.char] }
+    setResults(r)
+
+    if (correct) {
+      setTimeout(() => next(r), 900)      // pause so you see the green, then move on
+    }
+    // if wrongL the Continue button (below) calls next
+  }
+
+  const choiceClass = (c) => {
+    if (!picked) return ''
+    if (c.id === card.id) return 'right'    // always reveal the right answer
+    if (c.id === picked) return 'wrong'     // you tapped this and it's wrong
+    return 'dim'
+  }
+
   return (
     <main className="screen">
-      <p>New {card.type}</p>
-      <div style={{ fontSize: '5rem' }}>{card.char}</div>
-      <p>{card.roman}</p>
-      <p>{card.hint}</p>
-      <button onClick={() => speak(card.say)}>🔊</button>
-      <button onClick={gotIt}>Got it</button>
+      {item.kind === 'intro' && (
+        <>
+          <p>New {card.type}</p>
+          <div style={{ fontSize: '5rem' }}>{card.char}</div>
+          <p>{card.roman}</p>
+          <p>{card.hint}</p>
+          <button onClick={() => speak(card.say)}>🔊</button>
+          <button onClick={gotIt}>Got it</button>
+        </>
+      )}
+
+      {item.kind === 'listen' && (
+        <>
+          <p>Which one do you hear?</p>
+          <button onClick={() => speak(card.say)}>🔊</button>
+        </>
+      )}
+
+      {item.kind === 'read' && (
+        <>
+          <p>What sound is this?</p>
+          <div style={{ fontSize: '5rem' }}>{card.char}</div>
+        </>
+      )}
+
+      {item.kind !== 'intro' && (
+        <>
+          <div className="choices">
+            {choices.map(c => (
+              <button
+                key={c.id}
+                className={choiceClass(c)}
+                disabled={picked !== null}
+                onClick={() => choose(c.id)}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+
+          {picked && picked !== card.id && (
+            <>
+              <p>{card.char} is {card.roman}: {card.hint}</p>
+              <button onClick={() => next(results)}>Continue</button>
+            </>
+          )}
+        </>
+      )}
     </main>
   )
 }

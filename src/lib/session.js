@@ -20,6 +20,9 @@ export function shuffle(arr) {
   return a
 }
 
+// const label = item.kind === 'listen' ? c.char : answerLabel(c)
+//            ↑ question                ↑ if yes  ↑ if no
+
 // TODO: counts for the Home screen button, e.g. "3 to review · 4 new"
 export function sessionStats(progress, now = Date.now()) {
   return { due: 0, newToday: 0 }
@@ -50,7 +53,16 @@ export function buildSession(progress, now = Date.now()) {
 // Gotcha: prefer wrong answers from cards the learner has ALREADY SEEN
 // (keys of knownCards). On day one, showing ㅑ next to ㅏ is confusing.
 export function buildChoices(item, knownCards = {}) {
-  return []
+  const card = CARD_BY_ID[item.cardId]
+
+  const others = CARDS.filter(c => c.type === card.type && c.id !== card.id)    // same type AND not this card
+  const wrong = shuffle(others).slice(0, 3)
+  const options = shuffle([card, ...wrong])
+
+  return options.map(c => ({
+    id: c.id,
+    label: item.kind === 'listen' ? c.char : answerLabel(c)
+  }))
 }
 
 // (Silences unused-import warnings until you use these.)
