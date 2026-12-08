@@ -38,13 +38,16 @@ export function buildSession(progress, now = Date.now()) {
   const fresh = CARDS.filter(c => !progress.cards[c.id]).slice(0, MAX_NEW)
   const intros = fresh.map(c => ({ cardId: c.id, kind: 'intro' }))
 
+  const due = CARDS.filter(c => isDue(progress.cards[c.id], now))
+  const reviews = due.map(c => ({ cardId: c.id, kind: Math.random() < 0.5 ? 'listen' : 'read' }))
+
   const practice = []
   for (const c of fresh) {
     practice.push({ cardId: c.id, kind: 'listen' })
     practice.push({ cardId: c.id, kind: 'read' })
   }
 
-  return [...intros, ...practice]
+  return [...intros, ...reviews, ...practice]
 }
 
 // TODO: 4 answer choices = the right card + 3 of the same type.
