@@ -59,7 +59,9 @@ export function buildChoices(item, knownCards = {}) {
   const card = CARD_BY_ID[item.cardId]
 
   const others = CARDS.filter(c => c.type === card.type && c.id !== card.id)    // same type AND not this card
-  const wrong = shuffle(others).slice(0, 3)
+  const known = shuffle(others.filter(c => knownCards[c.id]))
+  const unknown = others.filter(c => !knownCards[c.id])
+  const wrong = [...known, ...unknown].slice(0, 3)
   const options = shuffle([card, ...wrong])
 
   return options.map(c => ({
