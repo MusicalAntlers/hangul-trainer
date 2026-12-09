@@ -32,13 +32,16 @@ import { introduce, review } from '../lib/srs.js'
 import { speak } from '../lib/speech.js'
 import { buildChoices } from '../lib/session.js'
 
+const REQUEUE_GAP = 3   // a missed card comes back this many questions later
+
 
 export default function Lesson({ items, minutes, cards, onUpdateCard, onFinish }) {
   const [pos, setPos] = useState(0)                          // state first
   const [results, setResults] = useState({ correct: 0, wrong: 0, learned: 0, missed: [] })
   const [picked, setPicked] = useState(null)    // the ID you tapped, or null if you haven't yet
+  const [queue, setQueue] = useState(items)
 
-  const item = items[pos]                                    // needs pos
+  const item = queue[pos]                                    // needs pos
   const card = CARD_BY_ID[item.cardId]                       // needs item
 
   const choices = useMemo(
@@ -47,7 +50,7 @@ export default function Lesson({ items, minutes, cards, onUpdateCard, onFinish }
   )
 
   const next = (r) => {
-    if (pos + 1 === items.length) {
+    if (pos + 1 === queue.length) {
       onFinish(r)
     } else {
       setPicked(null)       // clear the old pick for the next question
@@ -77,9 +80,15 @@ export default function Lesson({ items, minutes, cards, onUpdateCard, onFinish }
     setResults(r)
 
     if (correct) {
-      setTimeout(() => next(r), 900)      // pause so you see the green, then move on
+      setTimeout(() => next(r), 900)
+    } else {
+      setQueue(q => {
+        const copy = [...q]
+        const at = Math.min(pos + 1 + REQUEUE_GAP, copy.length)
+        copy.splice(at, 0, { ...item, kind: item.kind === 'listen' ? 'read' : 'listen' })
+        return copy
+      })
     }
-    // if wrongL the Continue button (below) calls next
   }
 
   const choiceClass = (c) => {
