@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Home from './screens/Home.jsx'
 import Lesson from './screens/Lesson.jsx'
 import Summary from './screens/Summary.jsx'
-import { loadProgress, saveProgress } from './lib/storage.js'
+import { loadProgress, saveProgress, todayKey } from './lib/storage.js'
 import { buildSession } from './lib/session.js'
 
 // App = a tiny state machine: home -> lesson -> summary -> (home | lesson)
@@ -31,7 +31,11 @@ export default function App() {
   }
 
   const finish = (lessonResults) => {
-    // TODO: if anything was answered, add todayKey() to progress.days (once)
+    const r = lessonResults
+    if (r.correct + r.wrong + r.learned > 0) {
+      const today = todayKey()
+      update(p => p.days.includes(today) ? p : { ...p, days: [...p.days, today] })
+    }
     setResults(lessonResults)
     setScreen('summary')
   }

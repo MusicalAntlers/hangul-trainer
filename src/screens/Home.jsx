@@ -1,4 +1,5 @@
 import { speak } from '../lib/speech.js'
+import WeekDots from '../components/WeekDots.jsx'
 
 // HOME: one big Start button, no menus to browse before you begin.
 //
@@ -13,6 +14,7 @@ export default function Home({ progress, onStart }) {
   return (
     <main className="screen">
       <h1>한글 trainer</h1>
+      <WeekDots days={progress.days} />
 
       <button className="start" onClick={onStart}>
         Start · {progress.settings.minutes} min
