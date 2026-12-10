@@ -26,7 +26,7 @@
 // useEffect for the timer interval and auto-playing audio,
 // useMemo so choices don't reshuffle on every re-render.
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { CARD_BY_ID } from '../data/hangul.js'
 import { introduce, review } from '../lib/srs.js'
 import { speak } from '../lib/speech.js'
@@ -40,6 +40,13 @@ export default function Lesson({ items, minutes, cards, onUpdateCard, onFinish }
   const [results, setResults] = useState({ correct: 0, wrong: 0, learned: 0, missed: [] })
   const [picked, setPicked] = useState(null)    // the ID you tapped, or null if you haven't yet
   const [queue, setQueue] = useState(items)
+  const [startedAt] = useState(Date.now())      // set once, never change
+  const [now, setNow] = useState(Date.now())    // updated every tick
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 500)    // tick every 500ms
+    return () => clearInterval(t)                           // clean up when Lesson closes
+  }, [])
 
   const item = queue[pos]                                    // needs pos
   const card = CARD_BY_ID[item.cardId]                       // needs item
@@ -49,8 +56,13 @@ export default function Lesson({ items, minutes, cards, onUpdateCard, onFinish }
     [item]      // only rebuild when the item changes
   )
 
+  const limitMs = minutes * 60 * 1000              // minutes → milliseconds
+  const elapsed = now - startedAt                  // how long since you started
+  const timeUp = elapsed >= limitMs                // has it run out?
+  const percent = Math.min(100, (elapsed / limitMs) * 100)
+
   const next = (r) => {
-    if (pos + 1 === queue.length) {
+    if (pos + 1 === queue.length || Date.now() - startedAt >= limitMs) {
       onFinish(r)
     } else {
       setPicked(null)       // clear the old pick for the next question
@@ -100,6 +112,12 @@ export default function Lesson({ items, minutes, cards, onUpdateCard, onFinish }
 
   return (
     <main className="screen">
+      <div className="lesson-top">
+        <button className="quit" onClick={() => onFinish(results)}>X</button>
+        <div className="timebar">
+          <div className="timebar-fill" style={{ width: `${percent}%` }} />
+        </div>
+      </div>
       {item.kind === 'intro' && (
         <>
           <p>New {card.type}</p>
