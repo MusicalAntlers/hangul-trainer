@@ -26,6 +26,11 @@
 // useEffect for the timer interval and auto-playing audio,
 // useMemo so choices don't reshuffle on every re-render.
 
+// Shapes used in this file:
+//   item  (a lesson step):  { cardId, kind }               kind = 'intro' | 'listen' | 'read'
+//   card  (the content):    { id, type, char, roman, say, hint, unit }
+//   state (your progress):  { box, due, seen, correct, wrong }
+
 import { useState, useMemo, useEffect } from 'react'
 import { CARD_BY_ID } from '../data/hangul.js'
 import { introduce, review } from '../lib/srs.js'
@@ -70,6 +75,15 @@ export default function Lesson({ items, minutes, cards, onUpdateCard, onFinish }
     }
   }
 
+  const requeue = (newItem) => {
+    setQueue(q => {
+      const copy = [...q]
+      const at = Math.min(pos + 1 + REQUEUE_GAP, copy.length)
+      copy.splice(at, 0, newItem)
+      return copy
+    })
+  }
+
   const gotIt = () => {                                      // needs card
     onUpdateCard(card.id, introduce(Date.now()))
     const r = { ...results, learned: results.learned + 1 }
@@ -84,7 +98,7 @@ export default function Lesson({ items, minutes, cards, onUpdateCard, onFinish }
     const correct = card.id === choiceId                    // was it the right card?
     speak(card.say)
 
-    onUpdateCard(card.id, review(cards[card.id], correct, Date.now()))
+    onUpdateCard(card.id, review(cards[card.id] ?? introduce(Date.now()), correct, Date.now()))
 
     const r = correct
       ? { ...results, correct: results.correct + 1 }
@@ -94,12 +108,7 @@ export default function Lesson({ items, minutes, cards, onUpdateCard, onFinish }
     if (correct) {
       setTimeout(() => next(r), 900)
     } else {
-      setQueue(q => {
-        const copy = [...q]
-        const at = Math.min(pos + 1 + REQUEUE_GAP, copy.length)
-        copy.splice(at, 0, { ...item, kind: item.kind === 'listen' ? 'read' : 'listen' })
-        return copy
-      })
+      requeue({ ...item, kind: item.kind === 'listen' ? 'read' : 'listen' })
     }
   }
 
@@ -108,6 +117,11 @@ export default function Lesson({ items, minutes, cards, onUpdateCard, onFinish }
     if (c.id === card.id) return 'right'    // always reveal the right answer
     if (c.id === picked) return 'wrong'     // you tapped this and it's wrong
     return 'dim'
+  }
+
+  const showAgain = () => {
+    requeue(item)
+    setPos(pos + 1)
   }
 
   return (
@@ -125,6 +139,7 @@ export default function Lesson({ items, minutes, cards, onUpdateCard, onFinish }
           <p>{card.roman}</p>
           <p>{card.hint}</p>
           <button onClick={() => speak(card.say)}>🔊</button>
+          <button onClick={showAgain}>Show again</button>
           <button onClick={gotIt}>Got it</button>
         </>
       )}
