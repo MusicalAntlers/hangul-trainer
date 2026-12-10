@@ -47,7 +47,7 @@ export function buildSession(progress, now = Date.now()) {
     practice.push({ cardId: c.id, kind: 'read' })
   }
 
-  return [...intros, ...reviews, ...practice]
+  return [...intros, ...shuffle([...reviews, ...practice])]
 }
 
 // TODO: 4 answer choices = the right card + 3 of the same type.
